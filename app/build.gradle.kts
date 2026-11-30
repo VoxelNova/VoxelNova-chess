@@ -27,6 +27,14 @@ android {
     }
 
     signingConfigs {
+        // Permanent test key (public, in the repo): used only when the real upload key
+        // secrets are not available, so test APKs always install over each other.
+        create("test") {
+            storeFile = file("test-key.p12")
+            storePassword = "android"
+            keyAlias = "test"
+            keyPassword = "android"
+        }
         create("release") {
             val ks = System.getenv("KEYSTORE_FILE")
             if (ks != null) {
@@ -43,9 +51,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (System.getenv("KEYSTORE_FILE") != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName(
+                if (System.getenv("KEYSTORE_FILE") != null) "release" else "test"
+            )
         }
     }
 
