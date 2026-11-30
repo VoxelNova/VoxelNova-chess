@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+*.jks
+*.keystore
+signing-secrets.txt
+# Built in CI from Stockfish sources
+app/src/main/jniLibs/
+app/src/main/assets/licenses/
