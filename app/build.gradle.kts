@@ -50,9 +50,10 @@ android {
     }
 
     // One APK per ABI for installing on a phone (the .aab for Google Play contains all ABIs).
+    // Enabled only for the APK build (-PabiSplit): splits can't be combined with bundleRelease.
     splits {
         abi {
-            isEnable = true
+            isEnable = project.hasProperty("abiSplit")
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false

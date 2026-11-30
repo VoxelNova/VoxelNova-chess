@@ -62,7 +62,8 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          if ! ./gradlew --no-daemon --stacktrace testDebugUnitTest bundleRelease assembleRelease 2>&1 | tee build.log; then
+          if ! { ./gradlew --no-daemon --stacktrace testDebugUnitTest bundleRelease && \
+                 ./gradlew --no-daemon --stacktrace -PabiSplit assembleRelease; } 2>&1 | tee build.log; then
             # Put the important error lines into Annotations
             grep -E "^e: |error:|What went wrong|Could not|FAILED|^> " build.log | grep -v "^> Task" | head -40 | while IFS= read -r line; do
               echo "::error::${line//%/%25}"
