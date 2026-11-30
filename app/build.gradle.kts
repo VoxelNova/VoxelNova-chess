@@ -24,10 +24,6 @@ android {
         versionName = "1.0.$runNumber"
 
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/VoxelNova/voxelnova-chess\"")
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
     }
 
     signingConfigs {
