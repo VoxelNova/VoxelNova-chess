@@ -12,6 +12,7 @@ import com.voxelnova.chess.core.Move
 import com.voxelnova.chess.core.Piece
 import com.voxelnova.chess.core.Position
 import com.voxelnova.chess.core.WHITE
+import com.voxelnova.chess.data.SettingsStore
 import com.voxelnova.chess.engine.StockfishEngine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,12 +51,18 @@ data class UiState(
 ) {
     val humanToMove: Boolean
         get() = settings.mode == Mode.FRIEND || position.sideToMove == settings.humanColor
+
+    /** The board accepts input from the player right now. */
+    val interactive: Boolean
+        get() = humanToMove && !thinking && result == GameResult.ONGOING && pendingPromotion == null
 }
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences("game", Context.MODE_PRIVATE)
     private val engine = StockfishEngine(app)
+    val store = SettingsStore(app)
+    private var recordedAt = -1
 
     private var game = Game()
     private var settings = GameSettings()
@@ -115,6 +122,29 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Selects a piece (used when a drag starts). */
+    fun select(sq: Int) {
+        val s = _state.value
+        if (!s.interactive) return
+        val pos = game.position
+        if (Piece.color(pos[sq]) != pos.sideToMove) return
+        val targets = pos.legalMoves().filter { it.from == sq }.map { it.to }.toSet()
+        _state.value = s.copy(selected = sq, targets = targets, hint = null)
+    }
+
+    /** A piece was dragged from [from] and dropped on [to]. */
+    fun drop(from: Int, to: Int) {
+        val s = _state.value
+        if (!s.interactive) return
+        val pos = game.position
+        val legal = pos.legalMoves().filter { it.from == from && it.to == to }
+        when {
+            legal.isEmpty() -> _state.value = s.copy(selected = -1, targets = emptySet())
+            legal.size > 1 -> _state.value = s.copy(pendingPromotion = from to to)
+            else -> makeHumanMove(legal.first())
+        }
+    }
+
     fun choosePromotion(pieceType: Int?) {
         val p = _state.value.pendingPromotion ?: return
         if (pieceType == null) {
@@ -126,6 +156,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun makeHumanMove(m: Move) {
         if (game.play(m)) {
+            if (settings.mode == Mode.FRIEND && store.settings.value.autoFlip) {
+                flipped = game.position.sideToMove == BLACK
+            }
             publish()
             save()
             maybeEngineMove()
@@ -209,6 +242,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publish(hasStarted: Boolean = _state.value.hasStarted) {
         val wasOver = _state.value.result != GameResult.ONGOING
+        if (game.isOver && !wasOver && settings.mode == Mode.COMPUTER && recordedAt != game.moves.size) {
+            recordedAt = game.moves.size
+            val r = game.result
+            val human = settings.humanColor
+            val score = when {
+                r == GameResult.DRAW -> 0
+                (r == GameResult.WHITE_WINS) == (human == WHITE) -> 1
+                else -> -1
+            }
+            store.recordGame(score, settings.level)
+        }
         _state.value = buildState().copy(
             hasStarted = hasStarted,
             showGameOver = game.isOver && !wasOver,
